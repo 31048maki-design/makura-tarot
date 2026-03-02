@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>枕詞タロット（混ぜる→ホワイトアウト→選ばれる→自動で裏返し）</title>
+  <style>
+    :root{
+      --bg:#070910;
+      --bg2:#0b1430;
+      --line: rgba(255,255,255,.14);
+      --muted: rgba(255,255,255,.72);
+      --txt: rgba(255,255,255,.92);
+      --gold: rgba(240,220,170,.92);
+      --ink: rgba(14,16,24,.92);
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: var(--txt);
+      background:
+        radial-gradient(1200px 680px at 30% -10%, #1a2b6a 0%, transparent 55%),
+        radial-gradient(900px 520px at 90% 30%, #2c1b5f 0%, transparent 60%),
+        radial-gradient(900px 520px at 20% 80%, #1b5f4f 0%, transparent 60%),
+        linear-gradient(180deg, var(--bg2) 0%, var(--bg) 70%, #05060c 100%);
+      min-height:100vh;
+      overflow:hidden;
+    }
+
+    .wrap{
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:18px;
+    }
+    .panel{
+      width:min(1040px, 100%);
+      display:grid;
+      grid-template-columns: 1.3fr .9fr;
+      gap:16px;
+      align-items:stretch;
+    }
+    @media (max-width: 920px){
+      .panel{ grid-template-columns: 1fr; }
+    }
+
+    .stage, .side{
+      border-radius: 22px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: linear-gradient(180deg, rgba(255,255,255,.06) 0%, rgba(255,255,255,.03) 100%);
+      box-shadow: 0 18px 60px rgba(0,0,0,.45);
+      overflow:hidden;
+    }
+
+    .stage{ padding: 16px; min-height: 560px; position:relative; }
+    .topbar{ display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px; }
+    .badge{
+      display:inline-flex; align-items:center; gap:8px;
+      padding: 6px 10px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: var(--muted);
+      font-size: 12px;
+      user-select:none;
+      white-space:nowrap;
+    }
+    h1{ margin:0; font-size: 16px; font-weight: 900; letter-spacing:.05em; }
+    .hint{ margin:0; color: rgba(255,255,255,.70); font-size: 12px; line-height: 1.7; }
+
+    .table{
+      position:relative;
+      height: 430px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.12);
+      background:
+        radial-gradient(320px 200px at 50% 15%, rgba(255,255,255,.08) 0%, transparent 70%),
+        radial-gradient(420px 260px at 30% 70%, rgba(190,214,255,.07) 0%, transparent 70%),
+        radial-gradient(460px 280px at 80% 70%, rgba(240,220,170,.06) 0%, transparent 70%),
+        linear-gradient(180deg, rgba(10,14,28,.65), rgba(8,10,18,.55));
+      overflow:hidden;
+      touch-action: manipulation;
+      user-select:none;
+    }
+
+    /* tap to start */
+    .tapHint{
+      position:absolute;
+      left:50%; bottom: 14px;
+      transform: translateX(-50%);
+      font-size: 12px;
+      color: rgba(255,255,255,.76);
+      background: rgba(0,0,0,.28);
+      border: 1px solid rgba(255,255,255,.12);
+      padding: 8px 12px;
+      border-radius: 999px;
+      pointer-events:none;
+      opacity:.92;
+      transition: opacity .25s ease;
+    }
+    .tapHint.hide{ opacity:0; }
+
+    /* FULL SCREEN WHITEOUT FLASH */
+    .whiteout{
+      position:fixed;
+      inset:0;
+      background: #fff;
+      opacity:0;
+      pointer-events:none;
+      z-index: 50;
+    }
+    .whiteout.on{
+      animation: whiteout 720ms ease-out forwards;
+    }
+    @keyframes whiteout{
+      0%   { opacity:0; }
+      18%  { opacity:1; }
+      55%  { opacity:1; }
+      100% { opacity:0; }
+    }
+
+    /* deck area */
+    .deck{
+      position:absolute;
+      inset:0;
+    }
+
+    /* card 3D wrapper */
+    .card3d{
+      position:absolute;
+      width: 120px; height: 190px;
+      perspective: 900px;
+      transform-style: preserve-3d;
+      will-change: transform, filter, opacity;
+      pointer-events:none;
+    }
+    .card3d .inner{
+      width:100%; height:100%;
+      position:relative;
+      transform-style:preserve-3d;
+      transition: transform 780ms cubic-bezier(.2,.85,.2,1);
+    }
+    .card3d.flip .inner{
+      transform: rotateY(180deg);
+    }
+
+    .face{
+      position:absolute; inset:0;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.16);
+      backface-visibility:hidden;
+      box-shadow: 0 16px 34px rgba(0,0,0,.40);
+      overflow:hidden;
+    }
+
+    /* FRONT: antique geometric pattern (tarot back) */
+    .front{
+      background:
+        radial-gradient(150px 150px at 25% 25%, rgba(240,220,170,.12) 0%, transparent 60%),
+        radial-gradient(180px 180px at 75% 70%, rgba(190,214,255,.10) 0%, transparent 65%),
+        linear-gradient(180deg, rgba(18,24,55,.88) 0%, rgba(8,10,18,.88) 100%);
+    }
+    .front::before{
+      content:"";
+      position:absolute; inset:10px;
+      border-radius: 10px;
+      border: 1px solid rgba(240,220,170,.30);
+      opacity:.95;
+    }
+    /* geometric ornament */
+    .front::after{
+      content:"";
+      position:absolute; inset:0;
+      opacity:.95;
+      background:
+        /* central mandala-ish geometry */
+        radial-gradient(closest-side, rgba(240,220,170,.20) 0%, rgba(240,220,170,0) 62%),
+        conic-gradient(from 0deg,
+          rgba(240,220,170,.32),
+          rgba(255,255,255,0) 10%,
+          rgba(240,220,170,.26) 20%,
+          rgba(255,255,255,0) 30%,
+          rgba(240,220,170,.24) 40%,
+          rgba(255,255,255,0) 50%,
+          rgba(240,220,170,.22) 60%,
+          rgba(255,255,255,0) 70%,
+          rgba(240,220,170,.26) 80%,
+          rgba(255,255,255,0) 90%,
+          rgba(240,220,170,.32) 100%);
+      mix-blend-mode: screen;
+      mask:
+        radial-gradient(90px 90px at 50% 52%, #000 0%, #000 35%, transparent 68%),
+        radial-gradient(150px 150px at 50% 52%, transparent 0%, transparent 40%, #000 62%, transparent 74%),
+        radial-gradient(210px 210px at 50% 52%, transparent 0%, transparent 55%, #000 74%, transparent 86%);
+      -webkit-mask:
+        radial-gradient(90px 90px at 50% 52%, #000 0%, #000 35%, transparent 68%),
+        radial-gradient(150px 150px at 50% 52%, transparent 0%, transparent 40%, #000 62%, transparent 74%),
+        radial-gradient(210px 210px at 50% 52%, transparent 0%, transparent 55%, #000 74%, transparent 86%);
+      pointer-events:none;
+    }
+    .sigil{
+      position:absolute; inset:0;
+      display:flex; align-items:center; justify-content:center;
+      text-align:center;
+      padding: 14px;
+      color: rgba(240,220,170,.88);
+      font-weight: 900;
+      letter-spacing: .18em;
+      font-size: 11px;
+      text-shadow: 0 0 18px rgba(240,220,170,.18);
+    }
+
+    /* BACK: phrase face */
+    .back{
+      transform: rotateY(180deg);
+      background:
+        radial-gradient(220px 220px at 50% 20%, rgba(255,255,255,.10) 0%, transparent 60%),
+        linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)),
+        linear-gradient(180deg, rgba(9,10,16,.94), rgba(4,5,9,.94));
+    }
+    .back::before{
+      content:"";
+      position:absolute; inset:10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,.14);
+    }
+    .phraseWrap{
+      position:absolute; inset:0;
+      display:flex;
+      flex-direction:column;
+      justify-content:center;
+      gap:10px;
+      padding: 16px 14px;
+      text-align:center;
+    }
+    .phraseTitle{
+      font-size: 10px;
+      letter-spacing:.16em;
+      color: rgba(240,220,170,.82);
+    }
+    .phraseText{
+      font-size: 16px;
+      line-height: 1.6;
+      font-weight: 900;
+      color: rgba(255,255,255,.94);
+      text-shadow: 0 0 22px rgba(190,214,255,.18);
+    }
+    .phraseNote{
+      font-size: 11px;
+      color: rgba(255,255,255,.66);
+      line-height:1.5;
+    }
+
+    /* shuffle (whole-deck mixing like hands) */
+    @keyframes handMix {
+      0%   { transform: translate(var(--x0), var(--y0)) rotate(var(--r0)) scale(1); }
+      25%  { transform: translate(var(--x1), var(--y1)) rotate(var(--r1)) scale(1.02); }
+      55%  { transform: translate(var(--x2), var(--y2)) rotate(var(--r2)) scale(1.03); }
+      80%  { transform: translate(var(--x3), var(--y3)) rotate(var(--r3)) scale(1.01); }
+      100% { transform: translate(var(--x4), var(--y4)) rotate(var(--r4)) scale(1); }
+    }
+
+    .mixing .card3d{
+      animation: handMix var(--dur) cubic-bezier(.22,.88,.2,1) infinite;
+      opacity: .92;
+      filter: saturate(1.05);
+    }
+
+    /* selected card: come forward and glow */
+    .selected{
+      z-index: 20;
+      transition: transform 520ms cubic-bezier(.2,.85,.2,1), filter 520ms ease, opacity 520ms ease;
+      filter: drop-shadow(0 0 20px rgba(190,214,255,.18));
+    }
+    .selected.locked{
+      transform: translate(-50%, -62%) scale(1.16) !important;
+      filter: drop-shadow(0 0 28px rgba(255,255,255,.25)) drop-shadow(0 0 18px rgba(190,214,255,.22));
+      opacity:1 !important;
+    }
+
+    /* fade out non-selected after whiteout */
+    .fadeout{
+      opacity:0 !important;
+      transition: opacity 420ms ease;
+    }
+
+    /* side panel */
+    .side{
+      padding: 16px;
+      min-height: 560px;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+    .bigPhrase{
+      font-size: 22px;
+      font-weight: 950;
+      line-height: 1.55;
+      margin: 6px 0 0;
+    }
+    .side p{ margin:0; color: rgba(255,255,255,.72); font-size: 12px; line-height: 1.7; }
+    .btnrow{ display:flex; gap:10px; flex-wrap:wrap; margin-top: 6px; }
+    button{
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 12px;
+      padding: 11px 12px;
+      background: rgba(255,255,255,.06);
+      color: rgba(255,255,255,.92);
+      font-weight: 800;
+      cursor:pointer;
+      backdrop-filter: blur(6px);
+    }
+    button.primary{ background: rgba(240,220,170,.12); }
+    button:disabled{ opacity:.45; cursor:not-allowed; }
+
+    .log{
+      margin-top: 6px;
+      border-top: 1px solid rgba(255,255,255,.10);
+      padding-top: 10px;
+      overflow:auto;
+      min-height: 0;
+    }
+    .log h2{
+      font-size: 12px;
+      letter-spacing: .12em;
+      color: rgba(255,255,255,.78);
+      margin: 0 0 8px;
+    }
+    ul{ margin:0; padding-left: 18px; }
+    li{ margin: 6px 0; color: rgba(255,255,255,.78); font-size: 13px; line-height:1.45; }
+
+    .clickShield{
+      position:absolute; inset:0;
+      cursor:pointer;
+      z-index: 40;
+    }
+    .busy .clickShield{ cursor: default; }
+  </style>
+</head>
+<body>
+  <div id="whiteout" class="whiteout"></div>
+
+  <div class="wrap">
+    <div class="panel">
+
+      <section class="stage">
+        <div class="topbar">
+          <div>
+            <div class="badge">カード全体を混ぜる → 画面ホワイトアウト → 1枚確定 → 自動で裏返し</div>
+            <h1>枕詞タロット</h1>
+          </div>
+          <p class="hint">タップで開始。占いっぽい演出で、枕詞を1つ選びます。</p>
+        </div>
+
+        <div id="table" class="table" aria-label="タロット台">
+          <div id="deck" class="deck"></div>
+          <div id="tapHint" class="tapHint">どこでもタップ（クリック）で占う</div>
+          <div id="clickShield" class="clickShield" title="タップして占う"></div>
+        </div>
+      </section>
+
+      <aside class="side">
+        <div>
+          <div class="badge">「ちゃんと」外しの入口</div>
+          <p style="margin-top:8px;">出た枕詞を最初に言ってから、30〜60秒だけ話してOK。</p>
+          <div id="bigPhrase" class="bigPhrase">（まだ引いていません）</div>
+          <p id="stateText">※タップで開始。</p>
+
+          <div class="btnrow">
+            <button id="drawBtn" class="primary">占う</button>
+            <button id="copyBtn" disabled>枕詞をコピー</button>
+            <button id="resetBtn">リセット</button>
+          </div>
+        </div>
+
+        <div class="log">
+          <h2>HISTORY</h2>
+          <ul id="history"></ul>
+        </div>
+      </aside>
+
+    </div>
+  </div>
+
+  <script>
+    const phrases = [
+      "こんなこと言うと笑われちゃうかもしれないですけど、",
+      "全然まとまってないんですけど、",
+      "たいした話じゃないんですが、",
+      "うまく言えないんですが、",
+      "正解かわからないんですが、",
+      "ちょっと変かもしれないんですけど、",
+      "今ふと思っただけなんですが、",
+      "急に思い出したんですが、",
+      "小さなことなんですが、",
+      "くだらないかもしれないんですが、",
+      "自信はないんですが、",
+      "ちょっとだけ弱音いいですか、",
+      "聞き流してもらって大丈夫なんですが、",
+      "もし違ったらごめんなさい、",
+      "結論ない話なんですけど、",
+      "オチはないんですが、",
+      "言っていいかわからないんですけど、",
+      "私だけかもしれないんですが、",
+      "一旦そのまま言うと、",
+      "反応が怖いんですけど、"
+    ];
+
+    const table = document.getElementById("table");
+    const deck = document.getElementById("deck");
+    const whiteout = document.getElementById("whiteout");
+    const tapHint = document.getElementById("tapHint");
+    const clickShield = document.getElementById("clickShield");
+
+    const drawBtn = document.getElementById("drawBtn");
+    const copyBtn = document.getElementById("copyBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    const bigPhrase = document.getElementById("bigPhrase");
+    const stateText = document.getElementById("stateText");
+    const historyEl = document.getElementById("history");
+
+    let last = null;
+    let history = [];
+    let isBusy = false;
+    let cards = [];
+    let selectedIndex = -1;
+    let currentPick = null;
+
+    function randPickAvoidSame(arr, prev){
+      if(arr.length <= 1) return arr[0];
+      let pick = prev;
+      while(pick === prev){
+        pick = arr[Math.floor(Math.random() * arr.length)];
+      }
+      return pick;
+    }
+
+    function renderHistory(){
+      historyEl.innerHTML = "";
+      history.slice().reverse().forEach(p => {
+        const li = document.createElement("li");
+        li.textContent = p;
+        historyEl.appendChild(li);
+      });
+    }
+
+    // create N cards laid out in a loose fan/grid
+    function initDeck(n=9){
+      deck.innerHTML = "";
+      cards = [];
+      selectedIndex = -1;
+
+      const positions = [
+        {x: 22, y: 18, r:-12}, {x: 44, y: 10, r: 8},  {x: 66, y: 18, r: 14},
+        {x: 26, y: 44, r:-6},  {x: 50, y: 40, r: 0},  {x: 74, y: 44, r: 6},
+        {x: 30, y: 70, r:-10}, {x: 52, y: 74, r: 10}, {x: 70, y: 70, r: -2}
+      ];
+
+      for(let i=0;i<n;i++){
+        const p = positions[i % positions.length];
+
+        const card = document.createElement("div");
+        card.className = "card3d";
+        card.style.left = p.x + "%";
+        card.style.top  = p.y + "%";
+        card.style.transform = `translate(-50%, -50%) rotate(${p.r}deg)`;
+
+        // unique animation params (mix path)
+        const dur = 420 + Math.floor(Math.random()*260); // 420-680ms
+        card.style.setProperty("--dur", dur + "ms");
+
+        // hand-mix key positions (relative translate)
+        const rand = () => (Math.floor(Math.random()*140)-70) + "px";
+        const randY = () => (Math.floor(Math.random()*120)-60) + "px";
+        const randR = () => (Math.floor(Math.random()*34)-17) + "deg";
+
+        card.style.setProperty("--x0", "0px");
+        card.style.setProperty("--y0", "0px");
+        card.style.setProperty("--r0", (p.r) + "deg");
+
+        card.style.setProperty("--x1", rand());
+        card.style.setProperty("--y1", randY());
+        card.style.setProperty("--r1", randR());
+
+        card.style.setProperty("--x2", rand());
+        card.style.setProperty("--y2", randY());
+        card.style.setProperty("--r2", randR());
+
+        card.style.setProperty("--x3", rand());
+        card.style.setProperty("--y3", randY());
+        card.style.setProperty("--r3", randR());
+
+        card.style.setProperty("--x4", "0px");
+        card.style.setProperty("--y4", "0px");
+        card.style.setProperty("--r4", (p.r) + "deg");
+
+        card.innerHTML = `
+          <div class="inner">
+            <div class="face front">
+              <div class="sigil">MAKURA</div>
+            </div>
+            <div class="face back">
+              <div class="phraseWrap">
+                <div class="phraseTitle">YOUR OPENING WORDS</div>
+                <div class="phraseText">(選ばれたら表示)</div>
+                <div class="phraseNote">ここに枕詞</div>
+              </div>
+            </div>
+          </div>
+        `;
+        deck.appendChild(card);
+        cards.push(card);
+      }
+    }
+
+    function setBusy(on){
+      isBusy = on;
+      drawBtn.disabled = on;
+      clickShield.parentElement.classList.toggle("busy", on);
+      if(on){
+        stateText.textContent = "カードを混ぜています…";
+      }
+    }
+
+    function whiteoutFlash(){
+      return new Promise((resolve) => {
+        whiteout.classList.add("on");
+        setTimeout(() => {
+          whiteout.classList.remove("on");
+          resolve();
+        }, 720);
+      });
+    }
+
+    async function draw(){
+      if(isBusy) return;
+      setBusy(true);
+
+      tapHint.classList.add("hide");
+
+      // pick phrase now (but reveal later)
+      currentPick = randPickAvoidSame(phrases, last);
+      last = currentPick;
+
+      // start mixing: whole deck shuffles like hands
+      table.classList.add("mixing");
+      stateText.textContent = "カード全体を混ぜています…（3〜5秒）";
+
+      const mixMs = 3000 + Math.floor(Math.random()*2000);
+      await new Promise(r => setTimeout(r, mixMs));
+
+      // stop mixing right before whiteout
+      table.classList.remove("mixing");
+
+      // full-screen whiteout
+      stateText.textContent = "……";
+      await whiteoutFlash();
+
+      // choose 1 card and fade others
+      selectedIndex = Math.floor(Math.random() * cards.length);
+      cards.forEach((c, idx) => {
+        c.classList.remove("selected","locked","fadeout","flip");
+        if(idx !== selectedIndex) c.classList.add("fadeout");
+      });
+
+      const selected = cards[selectedIndex];
+      selected.classList.add("selected");
+      // lock it to center/front
+      selected.classList.add("locked");
+      selected.style.left = "50%";
+      selected.style.top  = "52%";
+      selected.style.transform = "translate(-50%, -50%)";
+
+      // put phrase into selected card back
+      const phraseEl = selected.querySelector(".phraseText");
+      const noteEl = selected.querySelector(".phraseNote");
+      phraseEl.textContent = currentPick;
+      noteEl.textContent = "この枕詞を先に言ってから、30〜60秒だけ話してOK。";
+
+      // auto flip to reveal phrase
+      await new Promise(r => setTimeout(r, 220));
+      selected.classList.add("flip");
+
+      // update side + history
+      bigPhrase.textContent = currentPick;
+      stateText.textContent = "1枚選ばれました。これを枕詞にして話し始めてください。";
+
+      history.push(currentPick);
+      renderHistory();
+      copyBtn.disabled = false;
+
+      setBusy(false);
+    }
+
+    async function copyToClipboard(text){
+      try{
+        await navigator.clipboard.writeText(text);
+        return true;
+      }catch{
+        try{
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          return true;
+        }catch{
+          return false;
+        }
+      }
+    }
+
+    async function copyPhrase(){
+      if(!currentPick || isBusy) return;
+      const ok = await copyToClipboard(currentPick);
+      copyBtn.textContent = ok ? "コピーしました" : "コピー失敗";
+      setTimeout(() => (copyBtn.textContent = "枕詞をコピー"), 900);
+    }
+
+    function reset(){
+      if(isBusy) return;
+      last = null;
+      history = [];
+      currentPick = null;
+      copyBtn.disabled = true;
+      bigPhrase.textContent = "（まだ引いていません）";
+      stateText.textContent = "※タップで開始。";
+      tapHint.classList.remove("hide");
+      renderHistory();
+      initDeck(9);
+    }
+
+    // init
+    initDeck(9);
+
+    clickShield.addEventListener("click", draw);
+    clickShield.addEventListener("touchend", (e)=>{ e.preventDefault(); draw(); }, { passive:false });
+
+    drawBtn.addEventListener("click", draw);
+    copyBtn.addEventListener("click", copyPhrase);
+    resetBtn.addEventListener("click", reset);
+  </script>
+</body>
+</html>
